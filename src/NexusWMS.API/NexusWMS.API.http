@@ -1,0 +1,6 @@
+@NexusWMS.API_HostAddress = http://localhost:5083
+
+GET {{NexusWMS.API_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

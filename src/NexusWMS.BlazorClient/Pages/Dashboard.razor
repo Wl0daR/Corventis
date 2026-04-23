@@ -1,0 +1,239 @@
+@page "/dashboard"
+@inject IWarehouseService WarehouseService
+@inject IProductService ProductService
+@inject IStockService StockService
+@inject IReceivingOrderService ReceivingOrderService
+@inject IPickingOrderService PickingOrderService
+@inject ISnackbar Snackbar
+
+<PageTitle>Dashboard — NexusWMS</PageTitle>
+
+<MudText Typo="Typo.h5" Class="mb-6" Style="font-weight:700">Dashboard</MudText>
+
+@if (_loading)
+{
+    <MudGrid>
+        @for (int i = 0; i < 4; i++)
+        {
+            <MudItem xs="12" sm="6" md="3">
+                <MudSkeleton SkeletonType="SkeletonType.Rectangle" Height="120px" Class="rounded-lg" />
+            </MudItem>
+        }
+    </MudGrid>
+}
+else
+{
+    <!-- KPI Cards -->
+    <MudGrid Class="mb-6">
+        <MudItem xs="12" sm="6" md="3">
+            <MudPaper Elevation="2" Class="pa-4 rounded-lg">
+                <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween">
+                    <div>
+                        <MudText Typo="Typo.body2" Color="Color.Secondary">Magazyny</MudText>
+                        <MudText Typo="Typo.h4" Style="font-weight:700">@_warehouseCount</MudText>
+                    </div>
+                    <MudAvatar Color="Color.Primary" Size="Size.Large">
+                        <MudIcon Icon="@Icons.Material.Filled.Warehouse" />
+                    </MudAvatar>
+                </MudStack>
+            </MudPaper>
+        </MudItem>
+        <MudItem xs="12" sm="6" md="3">
+            <MudPaper Elevation="2" Class="pa-4 rounded-lg">
+                <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween">
+                    <div>
+                        <MudText Typo="Typo.body2" Color="Color.Secondary">Produkty</MudText>
+                        <MudText Typo="Typo.h4" Style="font-weight:700">@_productCount</MudText>
+                    </div>
+                    <MudAvatar Color="Color.Secondary" Size="Size.Large">
+                        <MudIcon Icon="@Icons.Material.Filled.Inventory2" />
+                    </MudAvatar>
+                </MudStack>
+            </MudPaper>
+        </MudItem>
+        <MudItem xs="12" sm="6" md="3">
+            <MudPaper Elevation="2" Class="pa-4 rounded-lg">
+                <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween">
+                    <div>
+                        <MudText Typo="Typo.body2" Color="Color.Secondary">Otwarte zamówienia</MudText>
+                        <MudText Typo="Typo.h4" Style="font-weight:700">@_openOrdersCount</MudText>
+                    </div>
+                    <MudAvatar Style="background:#FF6F00" Size="Size.Large">
+                        <MudIcon Icon="@Icons.Material.Filled.Assignment" Style="color:white" />
+                    </MudAvatar>
+                </MudStack>
+            </MudPaper>
+        </MudItem>
+        <MudItem xs="12" sm="6" md="3">
+            <MudPaper Elevation="2" Class="pa-4 rounded-lg">
+                <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween">
+                    <div>
+                        <MudText Typo="Typo.body2" Color="Color.Secondary">Alerty stocku</MudText>
+                        <MudText Typo="Typo.h4" Style="@($"font-weight:700;color:{(_alertCount > 0 ? "#d32f2f" : "inherit")}")">@_alertCount</MudText>
+                    </div>
+                    <MudAvatar Style="@($"background:{(_alertCount > 0 ? "#d32f2f" : "#388e3c")}")" Size="Size.Large">
+                        <MudIcon Icon="@Icons.Material.Filled.Warning" Style="color:white" />
+                    </MudAvatar>
+                </MudStack>
+            </MudPaper>
+        </MudItem>
+    </MudGrid>
+
+    <!-- Recent Orders Tables -->
+    <MudGrid>
+        <MudItem xs="12" md="6">
+            <MudPaper Elevation="2" Class="pa-4 rounded-lg">
+                <MudText Typo="Typo.h6" Class="mb-3" Style="font-weight:600">
+                    <MudIcon Icon="@Icons.Material.Filled.MoveToInbox" Class="mr-1" Size="Size.Small" />
+                    Ostatnie przyjęcia
+                </MudText>
+                @if (_recentReceiving.Count == 0)
+                {
+                    <MudText Typo="Typo.body2" Color="Color.Secondary" Class="pa-4 text-center">Brak danych</MudText>
+                }
+                else
+                {
+                    <MudSimpleTable Dense="true" Hover="true">
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Status</th>
+                                <th>Oczekiwana data</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var order in _recentReceiving)
+                            {
+                                <tr>
+                                    <td><MudText Typo="Typo.body2">@order.Id.ToString()[..8]…</MudText></td>
+                                    <td>@StatusChip(order.Status)</td>
+                                    <td><MudText Typo="Typo.body2">@order.ExpectedAt.ToString("dd.MM.yyyy")</MudText></td>
+                                </tr>
+                            }
+                        </tbody>
+                    </MudSimpleTable>
+                }
+            </MudPaper>
+        </MudItem>
+        <MudItem xs="12" md="6">
+            <MudPaper Elevation="2" Class="pa-4 rounded-lg">
+                <MudText Typo="Typo.h6" Class="mb-3" Style="font-weight:600">
+                    <MudIcon Icon="@Icons.Material.Filled.Outbox" Class="mr-1" Size="Size.Small" />
+                    Ostatnie kompletacje
+                </MudText>
+                @if (_recentPicking.Count == 0)
+                {
+                    <MudText Typo="Typo.body2" Color="Color.Secondary" Class="pa-4 text-center">Brak danych</MudText>
+                }
+                else
+                {
+                    <MudSimpleTable Dense="true" Hover="true">
+                        <thead>
+                            <tr>
+                                <th>Ref.</th>
+                                <th>Status</th>
+                                <th>Data</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var order in _recentPicking)
+                            {
+                                <tr>
+                                    <td><MudText Typo="Typo.body2">@order.ReferenceNumber</MudText></td>
+                                    <td>@StatusChip(order.Status)</td>
+                                    <td><MudText Typo="Typo.body2">@order.CreatedAt.ToString("dd.MM.yyyy")</MudText></td>
+                                </tr>
+                            }
+                        </tbody>
+                    </MudSimpleTable>
+                }
+            </MudPaper>
+        </MudItem>
+    </MudGrid>
+
+    <!-- Low Stock Alerts -->
+    @if (_lowStock.Count > 0)
+    {
+        <MudPaper Elevation="2" Class="pa-4 rounded-lg mt-6">
+            <MudText Typo="Typo.h6" Class="mb-3" Style="font-weight:600;color:#d32f2f">
+                <MudIcon Icon="@Icons.Material.Filled.Warning" Class="mr-1" Size="Size.Small" />
+                Niski stan magazynowy
+            </MudText>
+            <MudSimpleTable Dense="true" Hover="true">
+                <thead>
+                    <tr><th>Produkt</th><th>SKU</th><th>Dostępne</th><th>Zarezerwowane</th></tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in _lowStock.Take(5))
+                    {
+                        <tr>
+                            <td>@item.ProductName</td>
+                            <td><MudChip T="string" Size="Size.Small" Color="Color.Default">@item.SKU</MudChip></td>
+                            <td><MudText Style="color:#d32f2f;font-weight:600">@item.AvailableQuantity</MudText></td>
+                            <td>@item.ReservedQuantity</td>
+                        </tr>
+                    }
+                </tbody>
+            </MudSimpleTable>
+        </MudPaper>
+    }
+}
+
+@code {
+    private bool _loading = true;
+    private int _warehouseCount;
+    private int _productCount;
+    private int _openOrdersCount;
+    private int _alertCount;
+    private List<ReceivingOrderDto> _recentReceiving = [];
+    private List<PickingOrderDto> _recentPicking = [];
+    private List<LowStockItemDto> _lowStock = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var warehousesTask = WarehouseService.GetAllAsync();
+            var productsTask = ProductService.GetAllAsync();
+            var receivingTask = ReceivingOrderService.GetPendingAsync();
+            var pickingTask = PickingOrderService.GetOpenAsync();
+            var lowStockTask = StockService.GetLowStockAsync();
+
+            await Task.WhenAll(warehousesTask, productsTask, receivingTask, pickingTask, lowStockTask);
+
+            _warehouseCount = (await warehousesTask)?.Count ?? 0;
+            _productCount = (await productsTask)?.Count ?? 0;
+            _recentReceiving = (await receivingTask)?.Take(5).ToList() ?? [];
+            _recentPicking = (await pickingTask)?.Take(5).ToList() ?? [];
+            _lowStock = await lowStockTask ?? [];
+            _openOrdersCount = _recentReceiving.Count + _recentPicking.Count;
+            _alertCount = _lowStock.Count;
+        }
+        catch
+        {
+            Snackbar.Add("Błąd ładowania danych dashboardu.", Severity.Error);
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private RenderFragment StatusChip(string status) => builder =>
+    {
+        var (color, label) = status switch
+        {
+            "Pending" => (Color.Default, "Oczekuje"),
+            "InProgress" => (Color.Warning, "W toku"),
+            "Completed" => (Color.Success, "Zakończone"),
+            "Cancelled" => (Color.Error, "Anulowane"),
+            _ => (Color.Default, status)
+        };
+        builder.OpenComponent<MudChip<string>>(0);
+        builder.AddAttribute(1, "T", typeof(string));
+        builder.AddAttribute(2, "Size", Size.Small);
+        builder.AddAttribute(3, "Color", color);
+        builder.AddAttribute(4, "ChildContent", (RenderFragment)(b => b.AddContent(0, label)));
+        builder.CloseComponent();
+    };
+}

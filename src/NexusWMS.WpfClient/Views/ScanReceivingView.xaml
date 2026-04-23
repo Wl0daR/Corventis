@@ -1,0 +1,142 @@
+<UserControl x:Class="NexusWMS.WpfClient.Views.ScanReceivingView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:md="http://materialdesigninxaml.net/winfx/xaml/themes"
+             xmlns:vm="clr-namespace:NexusWMS.WpfClient.ViewModels"
+             Background="{DynamicResource MaterialDesign.Brush.Background}">
+
+    <Grid Margin="24">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- ── Order lookup row ── -->
+        <md:Card Grid.Row="0" Padding="16" Margin="0,0,0,16">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <TextBox Grid.Column="0"
+                         Text="{Binding OrderIdInput, UpdateSourceTrigger=PropertyChanged}"
+                         md:HintAssist.Hint="ID lub numer zamówienia przyjęcia (skanuj lub wpisz)"
+                         Style="{StaticResource MaterialDesignOutlinedTextBox}"
+                         Margin="0,0,12,0"
+                         KeyDown="OrderId_KeyDown" />
+
+                <Button Grid.Column="1"
+                        Command="{Binding LoadOrderCommand}"
+                        Content="WCZYTAJ"
+                        Style="{StaticResource MaterialDesignRaisedButton}"
+                        Margin="0,0,8,0" />
+
+                <ProgressBar Grid.Column="2"
+                             IsIndeterminate="True" Width="80"
+                             Style="{StaticResource MaterialDesignLinearProgressBar}"
+                             VerticalAlignment="Center"
+                             Visibility="{Binding IsLoading, Converter={StaticResource BoolToVisibility}}" />
+            </Grid>
+        </md:Card>
+
+        <!-- ── Order info + scan ── -->
+        <md:Card Grid.Row="1" Padding="16" Margin="0,0,0,16"
+                 Visibility="{Binding CurrentOrder, Converter={StaticResource NullToCollapsed}}">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="16" />
+                    <ColumnDefinition Width="160" />
+                    <ColumnDefinition Width="16" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="16" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <TextBox Grid.Column="0"
+                         Text="{Binding SkuInput, UpdateSourceTrigger=PropertyChanged}"
+                         md:HintAssist.Hint="SKU produktu (skanuj lub wpisz)"
+                         Style="{StaticResource MaterialDesignOutlinedTextBox}"
+                         x:Name="SkuBox"
+                         KeyDown="Sku_KeyDown" />
+
+                <md:NumericUpDown Grid.Column="2"
+                                  Value="{Binding ReceiveQty}"
+                                  Minimum="1" Maximum="9999"
+                                  md:HintAssist.Hint="Ilość"
+                                  Style="{StaticResource MaterialDesignOutlinedNumericUpDown}" />
+
+                <Button Grid.Column="4"
+                        Command="{Binding ReceiveItemCommand}"
+                        Content="PRZYJMIJ"
+                        Style="{StaticResource MaterialDesignRaisedButton}" />
+
+                <Button Grid.Column="6"
+                        Command="{Binding CompleteOrderCommand}"
+                        Content="ZAKOŃCZ PRZYJĘCIE"
+                        Style="{StaticResource MaterialDesignRaisedButton}" />
+            </Grid>
+        </md:Card>
+
+        <!-- ── Lines DataGrid ── -->
+        <md:Card Grid.Row="2" Padding="0"
+                 Visibility="{Binding CurrentOrder, Converter={StaticResource NullToCollapsed}}">
+            <DataGrid ItemsSource="{Binding Lines}"
+                      SelectedItem="{Binding SelectedLine}"
+                      AutoGenerateColumns="False"
+                      CanUserAddRows="False" CanUserDeleteRows="False"
+                      IsReadOnly="True"
+                      GridLinesVisibility="Horizontal"
+                      HeadersVisibility="Column"
+                      Style="{StaticResource MaterialDesignDataGrid}"
+                      RowStyle="{StaticResource MaterialDesignDataGridRow}">
+                <DataGrid.Columns>
+                    <DataGridTextColumn Header="SKU" Binding="{Binding SKU}" Width="120"
+                                        ElementStyle="{StaticResource MaterialDesignDataGridTextColumnStyle}" />
+                    <DataGridTextColumn Header="Produkt" Binding="{Binding ProductName}" Width="*"
+                                        ElementStyle="{StaticResource MaterialDesignDataGridTextColumnStyle}" />
+                    <DataGridTextColumn Header="Oczekiwane" Binding="{Binding ExpectedQty}" Width="100"
+                                        ElementStyle="{StaticResource MaterialDesignDataGridTextColumnStyle}" />
+                    <DataGridTextColumn Header="Przyjęte" Binding="{Binding ReceivedQty}" Width="100"
+                                        ElementStyle="{StaticResource MaterialDesignDataGridTextColumnStyle}" />
+                    <DataGridTextColumn Header="Pozostało" Binding="{Binding RemainingQty}" Width="100"
+                                        ElementStyle="{StaticResource MaterialDesignDataGridTextColumnStyle}" />
+                    <DataGridTemplateColumn Header="Postęp" Width="150">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <ProgressBar Value="{Binding Progress}"
+                                             Maximum="100"
+                                             Style="{StaticResource MaterialDesignLinearProgressBar}"
+                                             Margin="8,4"
+                                             Height="8" />
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTemplateColumn Header="Status" Width="90">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <md:Chip Content="{Binding IsComplete, Converter={StaticResource BoolToStatus}}"
+                                         Background="{Binding IsComplete, Converter={StaticResource BoolToStatusBrush}}"
+                                         Foreground="White"
+                                         Margin="4,2" />
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                </DataGrid.Columns>
+            </DataGrid>
+        </md:Card>
+
+        <!-- ── Status bar ── -->
+        <Border Grid.Row="3" Padding="12,8" Margin="0,12,0,0"
+                Background="{DynamicResource MaterialDesign.Brush.Card.Background}"
+                CornerRadius="4"
+                Visibility="{Binding StatusMessage, Converter={StaticResource StringNotEmptyToVisibility}}">
+            <TextBlock Text="{Binding StatusMessage}"
+                       Style="{StaticResource MaterialDesignBody2TextBlock}" />
+        </Border>
+    </Grid>
+</UserControl>

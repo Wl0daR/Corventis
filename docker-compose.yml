@@ -1,0 +1,85 @@
+services:
+
+  # ── PostgreSQL ─────────────────────────────────────────────────────────────
+  wms-db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB:       ${POSTGRES_DB:-nexuswms}
+      POSTGRES_USER:     ${POSTGRES_USER:-nexus}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-nexus} -d ${POSTGRES_DB:-nexuswms}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    networks:
+      - backend
+
+  # ── API ────────────────────────────────────────────────────────────────────
+  wms-api:
+    build:
+      context: .
+      dockerfile: src/NexusWMS.API/Dockerfile
+    restart: unless-stopped
+    environment:
+      ASPNETCORE_ENVIRONMENT:       ${ASPNETCORE_ENVIRONMENT:-Production}
+      ASPNETCORE_URLS:              http://+:8080
+      ConnectionStrings__NexusWms: ${ConnectionStrings__NexusWms:?ConnectionStrings__NexusWms is required}
+      Jwt__Secret:                  ${Jwt__Secret:?Jwt__Secret is required}
+      Jwt__Issuer:                  ${Jwt__Issuer:-NexusWMS}
+      Jwt__Audience:                ${Jwt__Audience:-NexusWMS.Clients}
+      Jwt__ExpiryMinutes:           ${Jwt__ExpiryMinutes:-60}
+      Cors__AllowedOrigins__0:      ${Cors__AllowedOrigins__0:-http://wms-blazor}
+    depends_on:
+      wms-db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8080/health || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    networks:
+      - backend
+      - frontend
+
+  # ── Blazor WASM (nginx) ───────────────────────────────────────────────────
+  wms-blazor:
+    build:
+      context: .
+      dockerfile: src/NexusWMS.BlazorClient/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      wms-api:
+        condition: service_healthy
+    networks:
+      - frontend
+
+  # ── pgAdmin (dev tool, optional) ──────────────────────────────────────────
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    restart: unless-stopped
+    environment:
+      PGADMIN_DEFAULT_EMAIL:    ${PGADMIN_DEFAULT_EMAIL:-admin@nexuswms.local}
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_DEFAULT_PASSWORD:-admin}
+    volumes:
+      - pgadmin_data:/var/lib/pgadmin
+    depends_on:
+      wms-db:
+        condition: service_healthy
+    profiles:
+      - dev
+    networks:
+      - backend
+
+volumes:
+  postgres_data:
+  pgadmin_data:
+
+networks:
+  backend:
+  frontend:

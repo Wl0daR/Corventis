@@ -1,0 +1,22 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/NexusWMS.API/NexusWMS.API.csproj" />
+    <Project Path="src/NexusWMS.ApiClient/NexusWMS.ApiClient.csproj" />
+    <Project Path="src/NexusWMS.Application/NexusWMS.Application.csproj" />
+    <Project Path="src/NexusWMS.BlazorClient/NexusWMS.BlazorClient.csproj" />
+    <Project Path="src/NexusWMS.Domain/NexusWMS.Domain.csproj" />
+    <Project Path="src/NexusWMS.Infrastructure/NexusWMS.Infrastructure.csproj" />
+    <Project Path="src/NexusWMS.WpfClient/NexusWMS.WpfClient.csproj" />
+  </Folder>
+  <Folder Name="/src/Shared/">
+    <Project Path="src/Shared/Corventis.ModuleContracts/Corventis.ModuleContracts.csproj" />
+    <Project Path="src/Shared/Corventis.SharedKernel/Corventis.SharedKernel.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Corventis.SharedKernel.Tests/Corventis.SharedKernel.Tests.csproj" />
+    <Project Path="tests/NexusWMS.API.IntegrationTests/NexusWMS.API.IntegrationTests.csproj" />
+    <Project Path="tests/NexusWMS.Application.Tests/NexusWMS.Application.Tests.csproj" />
+    <Project Path="tests/NexusWMS.Domain.Tests/NexusWMS.Domain.Tests.csproj" />
+    <Project Path="tests/NexusWMS.Infrastructure.Tests/NexusWMS.Infrastructure.Tests.csproj" />
+  </Folder>
+</Solution>

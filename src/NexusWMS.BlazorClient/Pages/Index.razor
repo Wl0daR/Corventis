@@ -1,0 +1,14 @@
+@page "/"
+@inject NavigationManager Nav
+@inject IAuthService Auth
+
+@code {
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        if (await Auth.IsAuthenticatedAsync())
+            Nav.NavigateTo("/dashboard", replace: true);
+        else
+            Nav.NavigateTo("/login", replace: true);
+    }
+}

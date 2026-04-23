@@ -1,0 +1,164 @@
+@page "/stock"
+@inject IWarehouseService WarehouseService
+@inject IStockService StockService
+@inject ISnackbar Snackbar
+@inject IJSRuntime JS
+
+<PageTitle>Stany magazynowe — NexusWMS</PageTitle>
+
+<MudText Typo="Typo.h5" Style="font-weight:700" Class="mb-4">Stany magazynowe</MudText>
+
+<MudPaper Elevation="0" Class="pa-3 mb-4 rounded-lg" Style="background:#f5f5f5">
+    <MudGrid AlignItems="AlignItems.Center">
+        <MudItem xs="12" sm="6" md="4">
+            <MudSelect Value="_selectedWarehouseId" Label="Magazyn" Variant="Variant.Outlined"
+                       Margin="Margin.Dense" T="Guid?" Clearable="true"
+                       ValueChanged="OnWarehouseChanged">
+                @foreach (var w in _warehouses)
+                {
+                    <MudSelectItem T="Guid?" Value="@((Guid?)w.Id)">@w.Name</MudSelectItem>
+                }
+            </MudSelect>
+        </MudItem>
+        <MudItem xs="12" sm="6" md="4">
+            <MudTextField @bind-Value="_search" Placeholder="Szukaj produktu/SKU…"
+                          Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search"
+                          Variant="Variant.Outlined" Margin="Margin.Dense" Immediate="true" Clearable="true" />
+        </MudItem>
+        <MudItem xs="12" md="4">
+            <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Download"
+                       OnClick="ExportCsvAsync" Disabled="_stockItems.Count == 0">
+                Eksportuj CSV
+            </MudButton>
+        </MudItem>
+    </MudGrid>
+</MudPaper>
+
+@if (_loading)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary" Class="mb-2" />
+}
+
+@if (_selectedWarehouseId is null)
+{
+    <MudAlert Severity="Severity.Info">Wybierz magazyn, aby zobaczyć stany magazynowe.</MudAlert>
+}
+else if (!_loading && _stockItems.Count == 0)
+{
+    <MudAlert Severity="Severity.Warning">Brak stanów magazynowych dla wybranego magazynu.</MudAlert>
+}
+else
+{
+    <MudPaper Elevation="2" Class="rounded-lg">
+        <MudDataGrid T="StockItemDto" Items="_filtered" Loading="_loading"
+                     SortMode="SortMode.Multiple" Pageable="true" PageSize="15"
+                     Hover="true" Dense="true">
+            <Columns>
+                <PropertyColumn Property="s => s.SKU" Title="SKU">
+                    <CellTemplate>
+                        <MudChip T="string" Size="Size.Small" Color="Color.Primary" Variant="Variant.Outlined">
+                            @context.Item.SKU
+                        </MudChip>
+                    </CellTemplate>
+                </PropertyColumn>
+                <PropertyColumn Property="s => s.ProductName" Title="Produkt" />
+                <PropertyColumn Property="s => s.Quantity" Title="Stan całkowity">
+                    <CellTemplate>
+                        <MudText Style="@GetQtyStyle(context.Item.Quantity)" Typo="Typo.body2">
+                            @context.Item.Quantity
+                        </MudText>
+                    </CellTemplate>
+                </PropertyColumn>
+                <PropertyColumn Property="s => s.ReservedQuantity" Title="Zarezerwowane" />
+                <PropertyColumn Property="s => s.AvailableQuantity" Title="Dostępne">
+                    <CellTemplate>
+                        <MudChip T="string" Size="Size.Small" Style="@GetAvailChipStyle(context.Item.AvailableQuantity)">
+                            @context.Item.AvailableQuantity
+                        </MudChip>
+                    </CellTemplate>
+                </PropertyColumn>
+                <PropertyColumn Property="s => s.LastUpdated" Title="Ostatnia aktualizacja" Format="dd.MM.yyyy HH:mm" />
+            </Columns>
+        </MudDataGrid>
+    </MudPaper>
+
+    <!-- Legend -->
+    <MudStack Row="true" Spacing="2" Class="mt-3">
+        <MudChip T="string" Size="Size.Small" Style="background:#ffebee;color:#c62828">Krytyczny (&lt; 5)</MudChip>
+        <MudChip T="string" Size="Size.Small" Style="background:#fff8e1;color:#e65100">Niski (5–19)</MudChip>
+        <MudChip T="string" Size="Size.Small" Style="background:#e8f5e9;color:#2e7d32">OK (≥ 20)</MudChip>
+    </MudStack>
+}
+
+@code {
+    private bool _loading;
+    private Guid? _selectedWarehouseId;
+    private string _search = "";
+    private List<WarehouseDto> _warehouses = [];
+    private List<StockItemDto> _stockItems = [];
+
+    private IEnumerable<StockItemDto> _filtered =>
+        _stockItems.Where(s =>
+            string.IsNullOrWhiteSpace(_search) ||
+            s.ProductName.Contains(_search, StringComparison.OrdinalIgnoreCase) ||
+            s.SKU.Contains(_search, StringComparison.OrdinalIgnoreCase));
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _warehouses = await WarehouseService.GetAllAsync() ?? [];
+        }
+        catch
+        {
+            Snackbar.Add("Błąd ładowania magazynów.", Severity.Error);
+        }
+    }
+
+    private async Task OnWarehouseChanged(Guid? warehouseId)
+    {
+        _selectedWarehouseId = warehouseId;
+        if (warehouseId is null) { _stockItems = []; return; }
+
+        _loading = true;
+        try
+        {
+            _stockItems = await StockService.GetByWarehouseAsync(warehouseId.Value) ?? [];
+        }
+        catch
+        {
+            Snackbar.Add("Błąd ładowania stanów magazynowych.", Severity.Error);
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private static string GetQtyStyle(int qty) => qty switch
+    {
+        < 5 => "color:#c62828;font-weight:700",
+        < 20 => "color:#e65100;font-weight:600",
+        _ => "color:#2e7d32"
+    };
+
+    private static string GetAvailChipStyle(int qty) => qty switch
+    {
+        < 5 => "background:#ffebee;color:#c62828",
+        < 20 => "background:#fff8e1;color:#e65100",
+        _ => "background:#e8f5e9;color:#2e7d32"
+    };
+
+    private async Task ExportCsvAsync()
+    {
+        var csv = new System.Text.StringBuilder();
+        csv.AppendLine("SKU,Produkt,Stan całkowity,Zarezerwowane,Dostępne,Ostatnia aktualizacja");
+        foreach (var item in _filtered)
+            csv.AppendLine($"{item.SKU},{item.ProductName},{item.Quantity},{item.ReservedQuantity},{item.AvailableQuantity},{item.LastUpdated:yyyy-MM-dd HH:mm}");
+
+        var bytes = System.Text.Encoding.UTF8.GetBytes(csv.ToString());
+        var base64 = Convert.ToBase64String(bytes);
+        await JS.InvokeVoidAsync("eval",
+            $"var a=document.createElement('a');a.href='data:text/csv;base64,{base64}';a.download='stock_{DateTime.Now:yyyyMMdd}.csv';a.click()");
+    }
+}

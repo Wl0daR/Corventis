@@ -1,0 +1,83 @@
+@page "/login"
+@layout EmptyLayout
+@inject IAuthService Auth
+@inject NavigationManager Nav
+@inject ISnackbar Snackbar
+
+<MudThemeProvider />
+<MudPopoverProvider />
+<MudSnackbarProvider />
+
+<MudContainer MaxWidth="MaxWidth.ExtraSmall" Class="d-flex align-center justify-center" Style="min-height:100vh">
+    <MudPaper Elevation="4" Class="pa-8" Style="width:100%;border-radius:16px">
+        <MudStack AlignItems="AlignItems.Center" Spacing="2" Class="mb-6">
+            <MudIcon Icon="@Icons.Material.Filled.Warehouse" Style="font-size:3rem;color:#1565C0" />
+            <MudText Typo="Typo.h5" Style="font-weight:700;color:#1565C0">NexusWMS</MudText>
+            <MudText Typo="Typo.body2" Color="Color.Secondary">Zaloguj się do systemu</MudText>
+        </MudStack>
+
+        <EditForm Model="_model" OnValidSubmit="HandleLoginAsync">
+            <DataAnnotationsValidator />
+            <MudTextField @bind-Value="_model.Email"
+                          Label="E-mail"
+                          InputType="InputType.Email"
+                          Variant="Variant.Outlined"
+                          AdornmentIcon="@Icons.Material.Filled.Email"
+                          Adornment="Adornment.Start"
+                          Class="mb-4"
+                          Disabled="_loading" />
+            <MudTextField @bind-Value="_model.Password"
+                          Label="Hasło"
+                          InputType="@(_showPwd ? InputType.Text : InputType.Password)"
+                          Variant="Variant.Outlined"
+                          AdornmentIcon="@(_showPwd ? Icons.Material.Filled.Visibility : Icons.Material.Filled.VisibilityOff)"
+                          Adornment="Adornment.End"
+                          OnAdornmentClick="() => _showPwd = !_showPwd"
+                          Class="mb-6"
+                          Disabled="_loading" />
+            <MudButton ButtonType="ButtonType.Submit"
+                       Variant="Variant.Filled"
+                       Color="Color.Primary"
+                       FullWidth="true"
+                       Size="Size.Large"
+                       Disabled="_loading">
+                @if (_loading)
+                {
+                    <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
+                    <span>Logowanie...</span>
+                }
+                else
+                {
+                    <span>Zaloguj się</span>
+                }
+            </MudButton>
+        </EditForm>
+    </MudPaper>
+</MudContainer>
+
+@code {
+    private readonly LoginRequest _model = new();
+    private bool _loading;
+    private bool _showPwd;
+
+    private async Task HandleLoginAsync()
+    {
+        _loading = true;
+        try
+        {
+            var ok = await Auth.LoginAsync(_model.Email, _model.Password);
+            if (ok)
+                Nav.NavigateTo("/dashboard");
+            else
+                Snackbar.Add("Nieprawidłowy e-mail lub hasło.", Severity.Error);
+        }
+        catch
+        {
+            Snackbar.Add("Błąd połączenia z serwerem.", Severity.Error);
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+}

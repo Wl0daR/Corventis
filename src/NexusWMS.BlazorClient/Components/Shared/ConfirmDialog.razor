@@ -1,0 +1,17 @@
+@* Simple reusable confirm dialog *@
+
+<MudText Class="mb-4">@Message</MudText>
+<MudStack Row="true" Justify="Justify.FlexEnd" Spacing="2">
+    <MudButton OnClick="Cancel">Anuluj</MudButton>
+    <MudButton Variant="Variant.Filled" Color="Color.Error" OnClick="Confirm">@ConfirmText</MudButton>
+</MudStack>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
+
+    [Parameter] public string Message { get; set; } = "Czy na pewno?";
+    [Parameter] public string ConfirmText { get; set; } = "Potwierdź";
+
+    private void Confirm() => MudDialog.Close(DialogResult.Ok(true));
+    private void Cancel() => MudDialog.Cancel();
+}

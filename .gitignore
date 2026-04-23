@@ -1,0 +1,42 @@
+## .NET
+bin/
+obj/
+*.user
+*.suo
+.vs/
+.vscode/
+*.DotSettings.user
+
+## NuGet
+*.nupkg
+*.snupkg
+packages/
+project.lock.json
+
+## Publish output
+publish/
+out/
+
+## Coverage
+coverage/
+TestResults/
+*.cobertura.xml
+
+## Secrets — never commit these
+.env
+!.env.example
+appsettings.*.json
+!appsettings.json
+!appsettings.Development.json
+
+## OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+## Docker
+docker-compose.override.yml
+
+## Logs
+logs/
+*.log

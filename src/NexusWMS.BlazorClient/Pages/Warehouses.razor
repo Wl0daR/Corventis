@@ -1,0 +1,236 @@
+@page "/warehouses"
+@inject IWarehouseService WarehouseService
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<PageTitle>Magazyny — NexusWMS</PageTitle>
+
+<MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="mb-4">
+    <MudText Typo="Typo.h5" Style="font-weight:700">Magazyny</MudText>
+    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add"
+               OnClick="OpenCreateDialog">
+        Nowy magazyn
+    </MudButton>
+</MudStack>
+
+<MudPaper Elevation="2" Class="rounded-lg">
+    <MudDataGrid T="WarehouseDto" Items="_warehouses" Loading="_loading"
+                 Filterable="true" QuickFilter="_quickFilter"
+                 SortMode="SortMode.Multiple" Pageable="true" PageSize="10"
+                 Hover="true" Dense="false">
+        <ToolBarContent>
+            <MudSpacer />
+            <MudTextField @bind-Value="_search" Placeholder="Szukaj magazynu…"
+                          Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search"
+                          IconSize="Size.Medium" Class="mt-0" Immediate="true"
+                          Variant="Variant.Outlined" Margin="Margin.Dense" />
+        </ToolBarContent>
+        <Columns>
+            <PropertyColumn Property="w => w.Name" Title="Nazwa" />
+            <PropertyColumn Property="w => w.City" Title="Miasto" />
+            <PropertyColumn Property="w => w.Street" Title="Ulica" />
+            <PropertyColumn Property="w => w.PostalCode" Title="Kod pocztowy" />
+            <PropertyColumn Property="w => w.Country" Title="Kraj" />
+            <PropertyColumn Property="w => w.Capacity" Title="Pojemność" Format="N0" />
+            <PropertyColumn Property="w => w.CreatedAt" Title="Utworzono" Format="dd.MM.yyyy" />
+            <TemplateColumn Title="Akcje" Sortable="false" Filterable="false">
+                <CellTemplate>
+                    <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" Color="Color.Primary"
+                                   Title="Edytuj" OnClick="() => OpenEditDialog(context.Item)" />
+                    <MudIconButton Icon="@Icons.Material.Filled.DeleteForever" Size="Size.Small" Color="Color.Error"
+                                   Title="Dezaktywuj" OnClick="() => ConfirmDeactivateAsync(context.Item)" />
+                </CellTemplate>
+            </TemplateColumn>
+        </Columns>
+        <NoRecordsContent>
+            <MudText Typo="Typo.body2" Class="pa-4">Brak magazynów.</MudText>
+        </NoRecordsContent>
+        <LoadingContent>
+            <MudText Typo="Typo.body2" Class="pa-4">Ładowanie…</MudText>
+        </LoadingContent>
+    </MudDataGrid>
+</MudPaper>
+
+<!-- Create/Edit Dialog -->
+<MudDialog @bind-Visible="_dialogOpen" Options="_dialogOptions">
+    <TitleContent>
+        <MudText Typo="Typo.h6">@(_editModel.Id == Guid.Empty ? "Nowy magazyn" : "Edytuj magazyn")</MudText>
+    </TitleContent>
+    <DialogContent>
+        <MudGrid>
+            <MudItem xs="12">
+                <MudTextField @bind-Value="_editModel.Name" Label="Nazwa" Variant="Variant.Outlined"
+                              Required="true" RequiredError="Nazwa jest wymagana" />
+            </MudItem>
+            <MudItem xs="12" sm="8">
+                <MudTextField @bind-Value="_editModel.Street" Label="Ulica" Variant="Variant.Outlined" />
+            </MudItem>
+            <MudItem xs="12" sm="4">
+                <MudTextField @bind-Value="_editModel.PostalCode" Label="Kod pocztowy" Variant="Variant.Outlined" />
+            </MudItem>
+            <MudItem xs="12" sm="6">
+                <MudTextField @bind-Value="_editModel.City" Label="Miasto" Variant="Variant.Outlined" />
+            </MudItem>
+            <MudItem xs="12" sm="6">
+                <MudTextField @bind-Value="_editModel.Country" Label="Kraj" Variant="Variant.Outlined" />
+            </MudItem>
+            @if (_editModel.Id == Guid.Empty)
+            {
+                <MudItem xs="12">
+                    <MudNumericField @bind-Value="_editModel.Capacity" Label="Pojemność" Variant="Variant.Outlined"
+                                     Min="1" />
+                </MudItem>
+            }
+        </MudGrid>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="() => _dialogOpen = false">Anuluj</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SaveAsync" Disabled="_saving">
+            @if (_saving) { <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" /> }
+            Zapisz
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    private bool _loading = true;
+    private bool _dialogOpen;
+    private bool _saving;
+    private string _search = "";
+    private List<WarehouseDto> _warehouses = [];
+
+    private WarehouseEditModel _editModel = new();
+
+    private readonly DialogOptions _dialogOptions = new()
+    {
+        CloseOnEscapeKey = true,
+        CloseButton = true,
+        MaxWidth = MaxWidth.Small,
+        FullWidth = true
+    };
+
+    private Func<WarehouseDto, bool> _quickFilter =>
+        w => string.IsNullOrWhiteSpace(_search) ||
+             w.Name.Contains(_search, StringComparison.OrdinalIgnoreCase) ||
+             w.City.Contains(_search, StringComparison.OrdinalIgnoreCase);
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        try
+        {
+            _warehouses = await WarehouseService.GetAllAsync() ?? [];
+        }
+        catch
+        {
+            Snackbar.Add("Błąd ładowania magazynów.", Severity.Error);
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private void OpenCreateDialog()
+    {
+        _editModel = new();
+        _dialogOpen = true;
+    }
+
+    private void OpenEditDialog(WarehouseDto w)
+    {
+        _editModel = new()
+        {
+            Id = w.Id,
+            Name = w.Name,
+            Street = w.Street,
+            City = w.City,
+            PostalCode = w.PostalCode,
+            Country = w.Country
+        };
+        _dialogOpen = true;
+    }
+
+    private async Task SaveAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_editModel.Name)) return;
+        _saving = true;
+        try
+        {
+            if (_editModel.Id == Guid.Empty)
+            {
+                await WarehouseService.CreateAsync(new CreateWarehouseRequest
+                {
+                    Name = _editModel.Name,
+                    Street = _editModel.Street,
+                    City = _editModel.City,
+                    PostalCode = _editModel.PostalCode,
+                    Country = _editModel.Country,
+                    Capacity = _editModel.Capacity
+                });
+                Snackbar.Add("Magazyn utworzony.", Severity.Success);
+            }
+            else
+            {
+                await WarehouseService.UpdateAsync(new UpdateWarehouseRequest
+                {
+                    Id = _editModel.Id,
+                    Name = _editModel.Name,
+                    Street = _editModel.Street,
+                    City = _editModel.City,
+                    PostalCode = _editModel.PostalCode,
+                    Country = _editModel.Country
+                });
+                Snackbar.Add("Magazyn zaktualizowany.", Severity.Success);
+            }
+            _dialogOpen = false;
+            await LoadAsync();
+        }
+        catch
+        {
+            Snackbar.Add("Błąd zapisu magazynu.", Severity.Error);
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+
+    private async Task ConfirmDeactivateAsync(WarehouseDto w)
+    {
+        var options = new DialogOptions { CloseOnEscapeKey = true, MaxWidth = MaxWidth.ExtraSmall };
+        var parameters = new DialogParameters<ConfirmDialog>
+        {
+            { x => x.Message, $"Czy na pewno dezaktywować magazyn \"{w.Name}\"?" },
+            { x => x.ConfirmText, "Dezaktywuj" }
+        };
+        var dialog = await DialogService.ShowAsync<ConfirmDialog>("Potwierdź", parameters, options);
+        var result = await dialog.Result;
+        if (result is { Canceled: false })
+        {
+            try
+            {
+                await WarehouseService.DeactivateAsync(w.Id);
+                Snackbar.Add("Magazyn dezaktywowany.", Severity.Success);
+                await LoadAsync();
+            }
+            catch
+            {
+                Snackbar.Add("Błąd dezaktywacji magazynu.", Severity.Error);
+            }
+        }
+    }
+
+    private sealed class WarehouseEditModel
+    {
+        public Guid Id { get; set; }
+        public string Name { get; set; } = "";
+        public string Street { get; set; } = "";
+        public string City { get; set; } = "";
+        public string PostalCode { get; set; } = "";
+        public string Country { get; set; } = "";
+        public decimal Capacity { get; set; } = 1000;
+    }
+}

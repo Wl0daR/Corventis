@@ -1,0 +1,41 @@
+@inject IAuthService Auth
+@inject NavigationManager Nav
+
+@if (_ready)
+{
+    @ChildContent
+}
+
+@code {
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    private bool _ready;
+
+    protected override void OnInitialized()
+    {
+        // Render content immediately — JS interop check runs after render
+        var uri = new Uri(Nav.Uri);
+        if (uri.AbsolutePath.Equals("/login", StringComparison.OrdinalIgnoreCase))
+            _ready = true;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+
+        var uri = new Uri(Nav.Uri);
+        if (uri.AbsolutePath.Equals("/login", StringComparison.OrdinalIgnoreCase))
+            return;
+
+        var loggedIn = await Auth.IsAuthenticatedAsync();
+        if (!loggedIn)
+        {
+            Nav.NavigateTo("/login", replace: true);
+        }
+        else if (!_ready)
+        {
+            _ready = true;
+            StateHasChanged();
+        }
+    }
+}

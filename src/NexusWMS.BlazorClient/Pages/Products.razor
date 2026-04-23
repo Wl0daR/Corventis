@@ -1,0 +1,260 @@
+@page "/products"
+@inject IProductService ProductService
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<PageTitle>Produkty — NexusWMS</PageTitle>
+
+<MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="mb-4">
+    <MudText Typo="Typo.h5" Style="font-weight:700">Produkty</MudText>
+    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add"
+               OnClick="OpenCreateDialog">
+        Nowy produkt
+    </MudButton>
+</MudStack>
+
+<!-- Filters -->
+<MudPaper Elevation="0" Class="pa-3 mb-4 rounded-lg" Style="background:#f5f5f5">
+    <MudGrid AlignItems="AlignItems.Center">
+        <MudItem xs="12" sm="6" md="4">
+            <MudTextField @bind-Value="_search" Placeholder="Szukaj po nazwie lub SKU…"
+                          Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search"
+                          Variant="Variant.Outlined" Margin="Margin.Dense" Immediate="true"
+                          Clearable="true" />
+        </MudItem>
+        <MudItem xs="12" sm="6" md="3">
+            <MudSelect @bind-Value="_categoryFilter" Label="Kategoria" Variant="Variant.Outlined"
+                       Margin="Margin.Dense" Clearable="true">
+                @foreach (var cat in _categories)
+                {
+                    <MudSelectItem Value="@cat">@cat</MudSelectItem>
+                }
+            </MudSelect>
+        </MudItem>
+        <MudItem xs="12" md="2">
+            <MudButton Variant="Variant.Outlined" OnClick="ClearFilters" StartIcon="@Icons.Material.Filled.FilterAltOff">
+                Wyczyść
+            </MudButton>
+        </MudItem>
+    </MudGrid>
+</MudPaper>
+
+<MudPaper Elevation="2" Class="rounded-lg">
+    <MudDataGrid T="ProductDto" Items="_filtered" Loading="_loading"
+                 SortMode="SortMode.Multiple" Pageable="true" PageSize="10"
+                 Hover="true" Dense="false">
+        <Columns>
+            <PropertyColumn Property="p => p.SKU" Title="SKU">
+                <CellTemplate>
+                    <MudChip T="string" Size="Size.Small" Color="Color.Primary" Variant="Variant.Outlined">
+                        @context.Item.SKU
+                    </MudChip>
+                </CellTemplate>
+            </PropertyColumn>
+            <PropertyColumn Property="p => p.Name" Title="Nazwa" />
+            <PropertyColumn Property="p => p.Category" Title="Kategoria" />
+            <PropertyColumn Property="p => p.Barcode" Title="Kod kreskowy" />
+            <PropertyColumn Property="p => p.Weight" Title="Waga (kg)" Format="N3" />
+            <PropertyColumn Property="p => p.CreatedAt" Title="Utworzono" Format="dd.MM.yyyy" />
+            <TemplateColumn Title="Akcje" Sortable="false" Filterable="false">
+                <CellTemplate>
+                    <MudIconButton Icon="@Icons.Material.Filled.Visibility" Size="Size.Small" Color="Color.Default"
+                                   Title="Szczegóły" OnClick="() => OpenDetailDialog(context.Item)" />
+                    <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" Color="Color.Primary"
+                                   Title="Edytuj" OnClick="() => OpenEditDialog(context.Item)" />
+                </CellTemplate>
+            </TemplateColumn>
+        </Columns>
+        <NoRecordsContent>
+            <MudText Typo="Typo.body2" Class="pa-4">Brak produktów spełniających kryteria.</MudText>
+        </NoRecordsContent>
+    </MudDataGrid>
+</MudPaper>
+
+<!-- Create/Edit Dialog -->
+<MudDialog @bind-Visible="_dialogOpen" Options="_dialogOptions">
+    <TitleContent>
+        <MudText Typo="Typo.h6">@(_editModel.Id == Guid.Empty ? "Nowy produkt" : "Edytuj produkt")</MudText>
+    </TitleContent>
+    <DialogContent>
+        <MudGrid>
+            @if (_editModel.Id == Guid.Empty)
+            {
+                <MudItem xs="12" sm="6">
+                    <MudTextField @bind-Value="_editModel.SKU" Label="SKU" Variant="Variant.Outlined"
+                                  Required="true" HelperText="3-20 znaków A-Z0-9, np. PROD-001" />
+                </MudItem>
+                <MudItem xs="12" sm="6">
+                    <MudTextField @bind-Value="_editModel.Barcode" Label="Kod kreskowy" Variant="Variant.Outlined" />
+                </MudItem>
+            }
+            <MudItem xs="12">
+                <MudTextField @bind-Value="_editModel.Name" Label="Nazwa" Variant="Variant.Outlined" Required="true" />
+            </MudItem>
+            <MudItem xs="12">
+                <MudTextField @bind-Value="_editModel.Description" Label="Opis" Variant="Variant.Outlined"
+                              Lines="3" />
+            </MudItem>
+            <MudItem xs="12" sm="6">
+                <MudTextField @bind-Value="_editModel.Category" Label="Kategoria" Variant="Variant.Outlined" />
+            </MudItem>
+            <MudItem xs="12" sm="6">
+                <MudNumericField @bind-Value="_editModel.Weight" Label="Waga (kg)" Variant="Variant.Outlined"
+                                 Min="0" Format="N3" />
+            </MudItem>
+        </MudGrid>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="() => _dialogOpen = false">Anuluj</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SaveAsync" Disabled="_saving">
+            @if (_saving) { <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" /> }
+            Zapisz
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+<!-- Detail Dialog -->
+<MudDialog @bind-Visible="_detailOpen" Options="_dialogOptions">
+    <TitleContent>
+        <MudText Typo="Typo.h6">Szczegóły produktu</MudText>
+    </TitleContent>
+    <DialogContent>
+        @if (_detailProduct is not null)
+        {
+            <MudGrid>
+                <MudItem xs="6"><MudText Typo="Typo.caption">SKU</MudText><MudText Typo="Typo.body1" Style="font-weight:600">@_detailProduct.SKU</MudText></MudItem>
+                <MudItem xs="6"><MudText Typo="Typo.caption">Kod kreskowy</MudText><MudText Typo="Typo.body1">@_detailProduct.Barcode</MudText></MudItem>
+                <MudItem xs="12"><MudText Typo="Typo.caption">Nazwa</MudText><MudText Typo="Typo.body1">@_detailProduct.Name</MudText></MudItem>
+                <MudItem xs="12"><MudText Typo="Typo.caption">Opis</MudText><MudText Typo="Typo.body2">@(_detailProduct.Description ?? "—")</MudText></MudItem>
+                <MudItem xs="6"><MudText Typo="Typo.caption">Kategoria</MudText><MudText Typo="Typo.body1">@_detailProduct.Category</MudText></MudItem>
+                <MudItem xs="6"><MudText Typo="Typo.caption">Waga</MudText><MudText Typo="Typo.body1">@_detailProduct.Weight.ToString("N3") kg</MudText></MudItem>
+                <MudItem xs="12"><MudText Typo="Typo.caption">Utworzono</MudText><MudText Typo="Typo.body2">@_detailProduct.CreatedAt.ToString("dd.MM.yyyy HH:mm")</MudText></MudItem>
+            </MudGrid>
+        }
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="() => _detailOpen = false">Zamknij</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    private bool _loading = true;
+    private bool _dialogOpen;
+    private bool _detailOpen;
+    private bool _saving;
+    private string _search = "";
+    private string? _categoryFilter;
+    private List<ProductDto> _products = [];
+    private List<string> _categories = [];
+    private ProductDto? _detailProduct;
+    private ProductEditModel _editModel = new();
+
+    private readonly DialogOptions _dialogOptions = new()
+    {
+        CloseOnEscapeKey = true,
+        CloseButton = true,
+        MaxWidth = MaxWidth.Small,
+        FullWidth = true
+    };
+
+    private IEnumerable<ProductDto> _filtered =>
+        _products.Where(p =>
+            (string.IsNullOrWhiteSpace(_search) ||
+             p.Name.Contains(_search, StringComparison.OrdinalIgnoreCase) ||
+             p.SKU.Contains(_search, StringComparison.OrdinalIgnoreCase)) &&
+            (string.IsNullOrWhiteSpace(_categoryFilter) ||
+             p.Category == _categoryFilter));
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        try
+        {
+            _products = await ProductService.GetAllAsync() ?? [];
+            _categories = _products.Select(p => p.Category).Where(c => !string.IsNullOrEmpty(c)).Distinct().Order().ToList();
+        }
+        catch
+        {
+            Snackbar.Add("Błąd ładowania produktów.", Severity.Error);
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private void ClearFilters() { _search = ""; _categoryFilter = null; }
+
+    private void OpenCreateDialog() { _editModel = new(); _dialogOpen = true; }
+
+    private void OpenEditDialog(ProductDto p)
+    {
+        _editModel = new()
+        {
+            Id = p.Id,
+            Name = p.Name,
+            Description = p.Description,
+            Category = p.Category,
+            Weight = p.Weight
+        };
+        _dialogOpen = true;
+    }
+
+    private void OpenDetailDialog(ProductDto p) { _detailProduct = p; _detailOpen = true; }
+
+    private async Task SaveAsync()
+    {
+        _saving = true;
+        try
+        {
+            if (_editModel.Id == Guid.Empty)
+            {
+                await ProductService.CreateAsync(new CreateProductRequest
+                {
+                    SKU = _editModel.SKU,
+                    Name = _editModel.Name,
+                    Description = _editModel.Description,
+                    Barcode = _editModel.Barcode,
+                    Weight = _editModel.Weight,
+                    Category = _editModel.Category
+                });
+                Snackbar.Add("Produkt utworzony.", Severity.Success);
+            }
+            else
+            {
+                await ProductService.UpdateAsync(new UpdateProductRequest
+                {
+                    Id = _editModel.Id,
+                    Name = _editModel.Name,
+                    Description = _editModel.Description,
+                    Weight = _editModel.Weight,
+                    Category = _editModel.Category
+                });
+                Snackbar.Add("Produkt zaktualizowany.", Severity.Success);
+            }
+            _dialogOpen = false;
+            await LoadAsync();
+        }
+        catch
+        {
+            Snackbar.Add("Błąd zapisu produktu.", Severity.Error);
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+
+    private sealed class ProductEditModel
+    {
+        public Guid Id { get; set; }
+        public string SKU { get; set; } = "";
+        public string Name { get; set; } = "";
+        public string? Description { get; set; }
+        public string Barcode { get; set; } = "";
+        public decimal Weight { get; set; }
+        public string Category { get; set; } = "";
+    }
+}

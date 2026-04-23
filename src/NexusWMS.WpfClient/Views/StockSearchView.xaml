@@ -1,0 +1,113 @@
+<UserControl x:Class="NexusWMS.WpfClient.Views.StockSearchView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:md="http://materialdesigninxaml.net/winfx/xaml/themes"
+             Background="{DynamicResource MaterialDesign.Brush.Background}">
+
+    <Grid Margin="24">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- ── Search bar ── -->
+        <md:Card Grid.Row="0" Padding="16" Margin="0,0,0,16">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="12" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="12" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <TextBox Grid.Column="0"
+                         Text="{Binding SearchQuery, UpdateSourceTrigger=PropertyChanged}"
+                         md:HintAssist.Hint="Szukaj po SKU lub nazwie produktu"
+                         Style="{StaticResource MaterialDesignOutlinedTextBox}"
+                         KeyDown="Search_KeyDown" />
+
+                <Button Grid.Column="2"
+                        Command="{Binding SearchCommand}"
+                        Content="SZUKAJ"
+                        Style="{StaticResource MaterialDesignRaisedButton}" />
+
+                <Button Grid.Column="4"
+                        Command="{Binding LoadLowStockCommand}"
+                        Content="ALERTY STOCKU"
+                        Style="{StaticResource MaterialDesignOutlinedButton}"
+                        Margin="0,0,12,0" />
+
+                <ProgressBar Grid.Column="5" IsIndeterminate="True" Width="80"
+                             Style="{StaticResource MaterialDesignLinearProgressBar}"
+                             VerticalAlignment="Center"
+                             Visibility="{Binding IsLoading, Converter={StaticResource BoolToVisibility}}" />
+            </Grid>
+        </md:Card>
+
+        <!-- ── Results DataGrid ── -->
+        <md:Card Grid.Row="1" Padding="0">
+            <DataGrid ItemsSource="{Binding StockItems}"
+                      SelectedItem="{Binding SelectedItem}"
+                      AutoGenerateColumns="False"
+                      CanUserAddRows="False" CanUserDeleteRows="False"
+                      IsReadOnly="True"
+                      GridLinesVisibility="Horizontal"
+                      HeadersVisibility="Column"
+                      Style="{StaticResource MaterialDesignDataGrid}">
+                <DataGrid.Columns>
+                    <DataGridTextColumn Header="SKU" Binding="{Binding SKU}" Width="130"
+                                        ElementStyle="{StaticResource MaterialDesignDataGridTextColumnStyle}" />
+                    <DataGridTextColumn Header="Produkt" Binding="{Binding ProductName}" Width="*"
+                                        ElementStyle="{StaticResource MaterialDesignDataGridTextColumnStyle}" />
+                    <DataGridTextColumn Header="Lokacja" Binding="{Binding LocationLabel}" Width="120"
+                                        ElementStyle="{StaticResource MaterialDesignDataGridTextColumnStyle}" />
+                    <DataGridTextColumn Header="Stan całk." Binding="{Binding Quantity}" Width="90"
+                                        ElementStyle="{StaticResource MaterialDesignDataGridTextColumnStyle}" />
+                    <DataGridTextColumn Header="Zarezerwowane" Binding="{Binding ReservedQuantity}" Width="110"
+                                        ElementStyle="{StaticResource MaterialDesignDataGridTextColumnStyle}" />
+                    <DataGridTemplateColumn Header="Dostępne" Width="100">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <Border Background="{Binding StatusColor}"
+                                        CornerRadius="10" Padding="8,2" Margin="4,2"
+                                        HorizontalAlignment="Center">
+                                    <TextBlock Text="{Binding AvailableQuantity}"
+                                               Foreground="White"
+                                               FontWeight="Bold"
+                                               HorizontalAlignment="Center" />
+                                </Border>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTemplateColumn Header="Status" Width="100">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding StockStatus}"
+                                           Foreground="{Binding StatusColor}"
+                                           FontWeight="SemiBold"
+                                           VerticalAlignment="Center"
+                                           Margin="8,0" />
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTextColumn Header="Ost. aktualizacja"
+                                        Binding="{Binding LastUpdated, StringFormat=\{0:dd.MM.yyyy HH:mm\}}"
+                                        Width="140"
+                                        ElementStyle="{StaticResource MaterialDesignDataGridTextColumnStyle}" />
+                </DataGrid.Columns>
+            </DataGrid>
+        </md:Card>
+
+        <!-- ── Status bar ── -->
+        <Border Grid.Row="2" Padding="12,8" Margin="0,12,0,0"
+                Background="{DynamicResource MaterialDesign.Brush.Card.Background}"
+                CornerRadius="4"
+                Visibility="{Binding StatusMessage, Converter={StaticResource StringNotEmptyToVisibility}}">
+            <TextBlock Text="{Binding StatusMessage}"
+                       Style="{StaticResource MaterialDesignBody2TextBlock}" />
+        </Border>
+    </Grid>
+</UserControl>

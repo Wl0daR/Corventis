@@ -1,0 +1,265 @@
+@page "/receiving-orders"
+@inject IReceivingOrderService ReceivingOrderService
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<PageTitle>Przyjęcia — NexusWMS</PageTitle>
+
+@if (_detailOrder is null)
+{
+    <!-- List View -->
+    <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="mb-4">
+        <MudText Typo="Typo.h5" Style="font-weight:700">Zamówienia przyjęcia</MudText>
+    </MudStack>
+
+    <!-- Status filter -->
+    <MudPaper Elevation="0" Class="pa-3 mb-4 rounded-lg" Style="background:#f5f5f5">
+        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+            <MudText Typo="Typo.body2">Status:</MudText>
+            @foreach (var s in _statusFilters)
+            {
+                <MudChip T="string" Color="@(_statusFilter == s.Key ? Color.Primary : Color.Default)"
+                         OnClick="() => _statusFilter = s.Key" Size="Size.Small">
+                    @s.Value
+                </MudChip>
+            }
+        </MudStack>
+    </MudPaper>
+
+    <MudPaper Elevation="2" Class="rounded-lg">
+        <MudDataGrid T="ReceivingOrderDto" Items="_filtered" Loading="_loading"
+                     SortMode="SortMode.Multiple" Pageable="true" PageSize="10" Hover="true">
+            <Columns>
+                <TemplateColumn Title="ID">
+                    <CellTemplate>
+                        <MudText Typo="Typo.body2" Style="font-family:monospace">@context.Item.Id.ToString()[..8]…</MudText>
+                    </CellTemplate>
+                </TemplateColumn>
+                <TemplateColumn Title="Status">
+                    <CellTemplate>
+                        @StatusChip(context.Item.Status)
+                    </CellTemplate>
+                </TemplateColumn>
+                <PropertyColumn Property="o => o.ExpectedAt" Title="Oczekiwana data" Format="dd.MM.yyyy" />
+                <PropertyColumn Property="o => o.ReceivedAt" Title="Data przyjęcia" Format="dd.MM.yyyy" />
+                <TemplateColumn Title="Pozycji">
+                    <CellTemplate>
+                        <MudChip T="string" Size="Size.Small" Color="Color.Default">@context.Item.Lines.Count</MudChip>
+                    </CellTemplate>
+                </TemplateColumn>
+                <TemplateColumn Title="Akcje" Sortable="false">
+                    <CellTemplate>
+                        <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Primary"
+                                   OnClick="() => OpenDetail(context.Item)">
+                            Szczegóły
+                        </MudButton>
+                    </CellTemplate>
+                </TemplateColumn>
+            </Columns>
+            <NoRecordsContent>
+                <MudText Class="pa-4">Brak zamówień.</MudText>
+            </NoRecordsContent>
+        </MudDataGrid>
+    </MudPaper>
+}
+else
+{
+    <!-- Detail View -->
+    <MudStack Row="true" AlignItems="AlignItems.Center" Class="mb-4" Spacing="2">
+        <MudIconButton Icon="@Icons.Material.Filled.ArrowBack" OnClick="() => _detailOrder = null" />
+        <MudText Typo="Typo.h5" Style="font-weight:700">Szczegóły przyjęcia</MudText>
+        <MudSpacer />
+        @StatusChip(_detailOrder.Status)
+    </MudStack>
+
+    <MudGrid Class="mb-4">
+        <MudItem xs="12" sm="6" md="3">
+            <MudText Typo="Typo.caption">ID</MudText>
+            <MudText Typo="Typo.body2" Style="font-family:monospace">@_detailOrder.Id</MudText>
+        </MudItem>
+        <MudItem xs="12" sm="6" md="3">
+            <MudText Typo="Typo.caption">Oczekiwana data</MudText>
+            <MudText Typo="Typo.body1">@_detailOrder.ExpectedAt.ToString("dd.MM.yyyy")</MudText>
+        </MudItem>
+        @if (_detailOrder.ReceivedAt.HasValue)
+        {
+            <MudItem xs="12" sm="6" md="3">
+                <MudText Typo="Typo.caption">Data przyjęcia</MudText>
+                <MudText Typo="Typo.body1">@_detailOrder.ReceivedAt.Value.ToString("dd.MM.yyyy HH:mm")</MudText>
+            </MudItem>
+        }
+    </MudGrid>
+
+    <MudPaper Elevation="2" Class="rounded-lg mb-4">
+        <MudTable Items="_detailOrder.Lines" Dense="true" Hover="true">
+            <HeaderContent>
+                <MudTh>Produkt</MudTh>
+                <MudTh>Oczekiwane</MudTh>
+                <MudTh>Przyjęte</MudTh>
+                <MudTh>Przyjmij teraz</MudTh>
+                <MudTh>Akcja</MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd>@context.ProductName</MudTd>
+                <MudTd>@context.ExpectedQty</MudTd>
+                <MudTd>
+                    <MudText Style="@(context.IsComplete ? "color:#2e7d32;font-weight:600" : "")">
+                        @context.ReceivedQty
+                        @if (context.IsComplete) { <MudIcon Icon="@Icons.Material.Filled.CheckCircle" Size="Size.Small" Style="color:#2e7d32" /> }
+                    </MudText>
+                </MudTd>
+                <MudTd>
+                    @if (!context.IsComplete && _detailOrder.Status is "Pending" or "InProgress")
+                    {
+                        <MudNumericField @bind-Value="context.InputQty" Min="1"
+                                         Max="@(context.ExpectedQty - context.ReceivedQty)"
+                                         Variant="Variant.Outlined" Margin="Margin.Dense"
+                                         Style="width:100px" />
+                    }
+                </MudTd>
+                <MudTd>
+                    @if (!context.IsComplete && _detailOrder.Status is "Pending" or "InProgress")
+                    {
+                        <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary"
+                                   Disabled="context.InputQty < 1 || _saving"
+                                   OnClick="() => ReceiveLineAsync(context)">
+                            Przyjmij
+                        </MudButton>
+                    }
+                </MudTd>
+            </RowTemplate>
+        </MudTable>
+    </MudPaper>
+
+    @if (_detailOrder.Status is "Pending" or "InProgress")
+    {
+        <MudStack Row="true" Justify="Justify.FlexEnd" Spacing="2">
+            <MudButton Variant="Variant.Filled" Color="Color.Success"
+                       StartIcon="@Icons.Material.Filled.CheckCircle"
+                       OnClick="CompleteOrderAsync" Disabled="_saving">
+                @if (_saving) { <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" /> }
+                Zakończ przyjęcie
+            </MudButton>
+        </MudStack>
+    }
+}
+
+@code {
+    private bool _loading = true;
+    private bool _saving;
+    private string _statusFilter = "all";
+    private List<ReceivingOrderDto> _orders = [];
+    private ReceivingOrderDto? _detailOrder;
+
+    private readonly Dictionary<string, string> _statusFilters = new()
+    {
+        ["all"] = "Wszystkie",
+        ["Pending"] = "Oczekujące",
+        ["InProgress"] = "W toku",
+        ["Completed"] = "Zakończone",
+        ["Cancelled"] = "Anulowane"
+    };
+
+    private IEnumerable<ReceivingOrderDto> _filtered =>
+        _statusFilter == "all" ? _orders : _orders.Where(o => o.Status == _statusFilter);
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        try
+        {
+            _orders = await ReceivingOrderService.GetAllAsync() ?? [];
+        }
+        catch
+        {
+            Snackbar.Add("Błąd ładowania zamówień.", Severity.Error);
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task OpenDetail(ReceivingOrderDto order)
+    {
+        try
+        {
+            _detailOrder = await ReceivingOrderService.GetByIdAsync(order.Id) ?? order;
+        }
+        catch
+        {
+            _detailOrder = order;
+        }
+    }
+
+    private async Task ReceiveLineAsync(ReceivingOrderLineDto line)
+    {
+        if (line.InputQty < 1 || _detailOrder is null) return;
+        _saving = true;
+        try
+        {
+            await ReceivingOrderService.ReceiveItemAsync(_detailOrder.Id,
+                new ReceiveItemRequest { ProductId = line.ProductId, ReceivedQty = line.InputQty });
+            Snackbar.Add($"Przyjęto {line.InputQty} szt.", Severity.Success);
+            _detailOrder = await ReceivingOrderService.GetByIdAsync(_detailOrder.Id);
+        }
+        catch
+        {
+            Snackbar.Add("Błąd przyjęcia pozycji.", Severity.Error);
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+
+    private async Task CompleteOrderAsync()
+    {
+        if (_detailOrder is null) return;
+        var dialog = await DialogService.ShowAsync<ConfirmDialog>("Zakończ przyjęcie",
+            new DialogParameters<ConfirmDialog>
+            {
+                { x => x.Message, "Czy na pewno zakończyć to zamówienie przyjęcia?" },
+                { x => x.ConfirmText, "Zakończ" }
+            });
+        var confirmed = await dialog.Result;
+        if (confirmed is not { Canceled: false }) return;
+
+        _saving = true;
+        try
+        {
+            await ReceivingOrderService.CompleteAsync(_detailOrder.Id);
+            Snackbar.Add("Przyjęcie zakończone.", Severity.Success);
+            _detailOrder = null;
+            await LoadAsync();
+        }
+        catch
+        {
+            Snackbar.Add("Błąd zakończenia przyjęcia.", Severity.Error);
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+
+    private RenderFragment StatusChip(string status) => builder =>
+    {
+        var (color, label) = status switch
+        {
+            "Pending" => (Color.Default, "Oczekuje"),
+            "InProgress" => (Color.Warning, "W toku"),
+            "Completed" => (Color.Success, "Zakończone"),
+            "Cancelled" => (Color.Error, "Anulowane"),
+            _ => (Color.Default, status)
+        };
+        builder.OpenComponent<MudChip<string>>(0);
+        builder.AddAttribute(1, "T", typeof(string));
+        builder.AddAttribute(2, "Size", Size.Small);
+        builder.AddAttribute(3, "Color", color);
+        builder.AddAttribute(4, "ChildContent", (RenderFragment)(b => b.AddContent(0, label)));
+        builder.CloseComponent();
+    };
+}

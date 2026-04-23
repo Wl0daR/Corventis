@@ -1,0 +1,148 @@
+<Window x:Class="NexusWMS.WpfClient.Views.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:md="http://materialdesigninxaml.net/winfx/xaml/themes"
+        Title="NexusWMS"
+        Width="1100" Height="700"
+        MinWidth="800" MinHeight="500"
+        WindowStartupLocation="CenterScreen"
+        Background="{DynamicResource MaterialDesign.Brush.Background}">
+
+    <md:DialogHost Identifier="RootDialog">
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="240" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <!-- ── Navigation Drawer ── -->
+            <Border Grid.Column="0"
+                    Background="#1565C0">
+                <DockPanel>
+                    <!-- Header -->
+                    <Border DockPanel.Dock="Top" Padding="16,24,16,16">
+                        <StackPanel>
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                                <md:PackIcon Kind="Warehouse" Width="28" Height="28"
+                                             Foreground="White" VerticalAlignment="Center" />
+                                <TextBlock Text="NexusWMS" Margin="8,0,0,0"
+                                           Style="{StaticResource MaterialDesignHeadline6TextBlock}"
+                                           Foreground="White" VerticalAlignment="Center" />
+                            </StackPanel>
+                            <TextBlock Text="{Binding CurrentUserEmail}"
+                                       Style="{StaticResource MaterialDesignCaptionTextBlock}"
+                                       Foreground="#AAFFFFFF"
+                                       TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+                    </Border>
+
+                    <Separator DockPanel.Dock="Top" Background="#33FFFFFF" />
+
+                    <!-- Logout button at bottom -->
+                    <Button DockPanel.Dock="Bottom"
+                            Command="{Binding LogoutCommand}"
+                            Style="{StaticResource MaterialDesignFlatButton}"
+                            Foreground="White" HorizontalAlignment="Stretch"
+                            HorizontalContentAlignment="Left"
+                            Padding="16,12" Margin="0,4">
+                        <StackPanel Orientation="Horizontal">
+                            <md:PackIcon Kind="Logout" VerticalAlignment="Center" />
+                            <TextBlock Text="Wyloguj" Margin="12,0,0,0" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+
+                    <Separator DockPanel.Dock="Bottom" Background="#33FFFFFF" />
+
+                    <!-- Navigation items -->
+                    <ListBox x:Name="NavList"
+                             SelectedIndex="{Binding SelectedMenuIndex}"
+                             Background="Transparent"
+                             Padding="0,8">
+                        <ListBox.ItemContainerStyle>
+                            <Style TargetType="ListBoxItem">
+                                <Setter Property="Padding" Value="16,12" />
+                                <Setter Property="Foreground" Value="White" />
+                                <Setter Property="Background" Value="Transparent" />
+                                <Setter Property="BorderThickness" Value="0" />
+                                <Setter Property="Template">
+                                    <Setter.Value>
+                                        <ControlTemplate TargetType="ListBoxItem">
+                                            <Border x:Name="Bd"
+                                                    Background="{TemplateBinding Background}"
+                                                    Padding="{TemplateBinding Padding}">
+                                                <ContentPresenter TextBlock.Foreground="{TemplateBinding Foreground}" />
+                                            </Border>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsSelected" Value="True">
+                                                    <Setter TargetName="Bd" Property="Background" Value="#3FFFFFFF" />
+                                                </Trigger>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="Bd" Property="Background" Value="#22FFFFFF" />
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Setter.Value>
+                                </Setter>
+                            </Style>
+                        </ListBox.ItemContainerStyle>
+
+                        <!-- Scan Receiving -->
+                        <ListBoxItem>
+                            <StackPanel Orientation="Horizontal">
+                                <md:PackIcon Kind="PackageDown" Width="20" Height="20" Foreground="White" VerticalAlignment="Center" />
+                                <TextBlock Text="Skan przyjęcia" Margin="12,0,0,0"
+                                           Foreground="White" FontSize="14"
+                                           VerticalAlignment="Center" />
+                            </StackPanel>
+                        </ListBoxItem>
+
+                        <!-- Scan Picking -->
+                        <ListBoxItem>
+                            <StackPanel Orientation="Horizontal">
+                                <md:PackIcon Kind="PackageUp" Width="20" Height="20" Foreground="White" VerticalAlignment="Center" />
+                                <TextBlock Text="Skan kompletacji" Margin="12,0,0,0"
+                                           Foreground="White" FontSize="14"
+                                           VerticalAlignment="Center" />
+                            </StackPanel>
+                        </ListBoxItem>
+
+                        <!-- Stock Search -->
+                        <ListBoxItem>
+                            <StackPanel Orientation="Horizontal">
+                                <md:PackIcon Kind="Magnify" Width="20" Height="20" Foreground="White" VerticalAlignment="Center" />
+                                <TextBlock Text="Stan magazynowy" Margin="12,0,0,0"
+                                           Foreground="White" FontSize="14"
+                                           VerticalAlignment="Center" />
+                            </StackPanel>
+                        </ListBoxItem>
+                    </ListBox>
+                </DockPanel>
+            </Border>
+
+            <!-- ── Main content area ── -->
+            <Grid Grid.Column="1">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="56" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <!-- AppBar -->
+                <Border Grid.Row="0"
+                        Background="#1976D2"
+                        Padding="20,0">
+                    <Grid>
+                        <TextBlock Text="{Binding CurrentPageTitle}"
+                                   Style="{StaticResource MaterialDesignHeadline6TextBlock}"
+                                   Foreground="White"
+                                   VerticalAlignment="Center" />
+                    </Grid>
+                </Border>
+
+                <!-- Content frame -->
+                <ContentControl Grid.Row="1"
+                                x:Name="ContentArea"
+                                Margin="0" />
+            </Grid>
+        </Grid>
+    </md:DialogHost>
+</Window>

@@ -1,0 +1,33 @@
+<MudNavMenu>
+    <MudNavLink Href="/dashboard" Match="NavLinkMatch.All"
+                Icon="@Icons.Material.Filled.Dashboard" IconColor="Color.Inherit">
+        Dashboard
+    </MudNavLink>
+
+    <MudDivider Class="my-2" Style="border-color:rgba(255,255,255,0.2)" />
+    <MudText Typo="Typo.overline" Class="px-4" Style="color:rgba(255,255,255,0.5);font-size:0.65rem;">
+        MAGAZYN
+    </MudText>
+
+    <MudNavLink Href="/warehouses" Icon="@Icons.Material.Filled.Warehouse" IconColor="Color.Inherit">
+        Magazyny
+    </MudNavLink>
+    <MudNavLink Href="/products" Icon="@Icons.Material.Filled.Inventory2" IconColor="Color.Inherit">
+        Produkty
+    </MudNavLink>
+    <MudNavLink Href="/stock" Icon="@Icons.Material.Filled.StackedBarChart" IconColor="Color.Inherit">
+        Stany magazynowe
+    </MudNavLink>
+
+    <MudDivider Class="my-2" Style="border-color:rgba(255,255,255,0.2)" />
+    <MudText Typo="Typo.overline" Class="px-4" Style="color:rgba(255,255,255,0.5);font-size:0.65rem;">
+        ZAMÓWIENIA
+    </MudText>
+
+    <MudNavLink Href="/receiving-orders" Icon="@Icons.Material.Filled.MoveToInbox" IconColor="Color.Inherit">
+        Przyjęcia
+    </MudNavLink>
+    <MudNavLink Href="/picking-orders" Icon="@Icons.Material.Filled.Outbox" IconColor="Color.Inherit">
+        Kompletacja
+    </MudNavLink>
+</MudNavMenu>

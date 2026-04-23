@@ -1,0 +1,287 @@
+@page "/picking-orders"
+@inject IPickingOrderService PickingOrderService
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<PageTitle>Kompletacja — NexusWMS</PageTitle>
+
+@if (_detailOrder is null)
+{
+    <!-- List View -->
+    <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="mb-4">
+        <MudText Typo="Typo.h5" Style="font-weight:700">Zamówienia kompletacji</MudText>
+    </MudStack>
+
+    <!-- Status filter -->
+    <MudPaper Elevation="0" Class="pa-3 mb-4 rounded-lg" Style="background:#f5f5f5">
+        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+            <MudText Typo="Typo.body2">Status:</MudText>
+            @foreach (var s in _statusFilters)
+            {
+                <MudChip T="string" Color="@(_statusFilter == s.Key ? Color.Primary : Color.Default)"
+                         OnClick="() => _statusFilter = s.Key" Size="Size.Small">
+                    @s.Value
+                </MudChip>
+            }
+        </MudStack>
+    </MudPaper>
+
+    <MudPaper Elevation="2" Class="rounded-lg">
+        <MudDataGrid T="PickingOrderDto" Items="_filtered" Loading="_loading"
+                     SortMode="SortMode.Multiple" Pageable="true" PageSize="10" Hover="true">
+            <Columns>
+                <PropertyColumn Property="o => o.ReferenceNumber" Title="Nr referencyjny" />
+                <TemplateColumn Title="Status">
+                    <CellTemplate>@StatusChip(context.Item.Status)</CellTemplate>
+                </TemplateColumn>
+                <PropertyColumn Property="o => o.CreatedAt" Title="Data utworzenia" Format="dd.MM.yyyy" />
+                <TemplateColumn Title="Pozycji">
+                    <CellTemplate>
+                        <MudChip T="string" Size="Size.Small" Color="Color.Default">
+                            @context.Item.Lines.Count(l => l.IsComplete) / @context.Item.Lines.Count
+                        </MudChip>
+                    </CellTemplate>
+                </TemplateColumn>
+                <TemplateColumn Title="Postęp">
+                    <CellTemplate>
+                        @{
+                            var total = context.Item.Lines.Count;
+                            var done = context.Item.Lines.Count(l => l.IsComplete);
+                            var pct = total == 0 ? 0 : (int)(done * 100.0 / total);
+                        }
+                        <MudProgressLinear Value="@pct" Color="@(pct == 100 ? Color.Success : Color.Primary)"
+                                           Style="width:80px;height:8px;border-radius:4px" />
+                    </CellTemplate>
+                </TemplateColumn>
+                <TemplateColumn Title="Akcje" Sortable="false">
+                    <CellTemplate>
+                        <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Primary"
+                                   OnClick="() => OpenDetail(context.Item)">
+                            Picking lista
+                        </MudButton>
+                    </CellTemplate>
+                </TemplateColumn>
+            </Columns>
+            <NoRecordsContent>
+                <MudText Class="pa-4">Brak zamówień kompletacji.</MudText>
+            </NoRecordsContent>
+        </MudDataGrid>
+    </MudPaper>
+}
+else
+{
+    <!-- Detail / Picking View -->
+    <MudStack Row="true" AlignItems="AlignItems.Center" Class="mb-4" Spacing="2">
+        <MudIconButton Icon="@Icons.Material.Filled.ArrowBack" OnClick="() => _detailOrder = null" />
+        <div>
+            <MudText Typo="Typo.h5" Style="font-weight:700">Picking lista</MudText>
+            <MudText Typo="Typo.body2" Color="Color.Secondary">@_detailOrder.ReferenceNumber</MudText>
+        </div>
+        <MudSpacer />
+        @StatusChip(_detailOrder.Status)
+    </MudStack>
+
+    <!-- Progress summary -->
+    <MudPaper Elevation="0" Class="pa-3 mb-4 rounded-lg" Style="background:#f5f5f5">
+        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="3">
+            <MudText Typo="Typo.body2">Postęp: @DetailDoneLines() / @(_detailOrder.Lines.Count) pozycji</MudText>
+            <MudProgressLinear Value="@DetailPct()" Color="@(DetailPct() == 100 ? Color.Success : Color.Primary)"
+                               Style="flex:1;height:10px;border-radius:5px" />
+            <MudText Typo="Typo.body2" Style="font-weight:600">@DetailPct()%</MudText>
+        </MudStack>
+    </MudPaper>
+
+    <MudPaper Elevation="2" Class="rounded-lg mb-4">
+        <MudTable Items="_detailOrder.Lines" Dense="true" Hover="true">
+            <HeaderContent>
+                <MudTh Style="width:40px"></MudTh>
+                <MudTh>Produkt</MudTh>
+                <MudTh>Lokalizacja</MudTh>
+                <MudTh>Zamówione</MudTh>
+                <MudTh>Pobrane</MudTh>
+                <MudTh>Pobierz teraz</MudTh>
+                <MudTh>Akcja</MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd>
+                    <MudCheckBox T="bool" Value="@context.IsComplete" Disabled="true"
+                                 Color="Color.Success" />
+                </MudTd>
+                <MudTd>
+                    <MudText Style="@(context.IsComplete ? "text-decoration:line-through;color:#9e9e9e" : "")">
+                        @context.ProductName
+                    </MudText>
+                </MudTd>
+                <MudTd>
+                    <MudText Typo="Typo.caption" Style="font-family:monospace">
+                        @context.LocationId.ToString()[..8]…
+                    </MudText>
+                </MudTd>
+                <MudTd>@context.RequestedQty</MudTd>
+                <MudTd>@context.PickedQty</MudTd>
+                <MudTd>
+                    @if (!context.IsComplete && _detailOrder.Status is "Pending" or "InProgress")
+                    {
+                        <MudNumericField @bind-Value="context.InputQty" Min="1"
+                                         Max="@(context.RequestedQty - context.PickedQty)"
+                                         Variant="Variant.Outlined" Margin="Margin.Dense"
+                                         Style="width:100px" />
+                    }
+                </MudTd>
+                <MudTd>
+                    @if (!context.IsComplete && _detailOrder.Status is "Pending" or "InProgress")
+                    {
+                        <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary"
+                                   Disabled="context.InputQty < 1 || _saving"
+                                   OnClick="() => PickLineAsync(context)">
+                            Pobierz
+                        </MudButton>
+                    }
+                    else if (context.IsComplete)
+                    {
+                        <MudIcon Icon="@Icons.Material.Filled.CheckCircle" Style="color:#2e7d32" />
+                    }
+                </MudTd>
+            </RowTemplate>
+        </MudTable>
+    </MudPaper>
+
+    @if (_detailOrder.Status is "Pending" or "InProgress")
+    {
+        <MudStack Row="true" Justify="Justify.FlexEnd">
+            <MudButton Variant="Variant.Filled" Color="Color.Success"
+                       StartIcon="@Icons.Material.Filled.CheckCircle"
+                       OnClick="CompleteOrderAsync" Disabled="_saving">
+                @if (_saving) { <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" /> }
+                Zakończ kompletację
+            </MudButton>
+        </MudStack>
+    }
+}
+
+@code {
+    private int DetailDoneLines() => _detailOrder?.Lines.Count(l => l.IsComplete) ?? 0;
+    private int DetailPct()
+    {
+        var total = _detailOrder?.Lines.Count ?? 0;
+        return total == 0 ? 0 : (int)(DetailDoneLines() * 100.0 / total);
+    }
+
+    private bool _loading = true;
+    private bool _saving;
+    private string _statusFilter = "all";
+    private List<PickingOrderDto> _orders = [];
+    private PickingOrderDto? _detailOrder;
+
+    private readonly Dictionary<string, string> _statusFilters = new()
+    {
+        ["all"] = "Wszystkie",
+        ["Pending"] = "Oczekujące",
+        ["InProgress"] = "W toku",
+        ["Completed"] = "Zakończone",
+        ["Cancelled"] = "Anulowane"
+    };
+
+    private IEnumerable<PickingOrderDto> _filtered =>
+        _statusFilter == "all" ? _orders : _orders.Where(o => o.Status == _statusFilter);
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        try
+        {
+            _orders = await PickingOrderService.GetAllAsync() ?? [];
+        }
+        catch
+        {
+            Snackbar.Add("Błąd ładowania zamówień kompletacji.", Severity.Error);
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task OpenDetail(PickingOrderDto order)
+    {
+        try
+        {
+            _detailOrder = await PickingOrderService.GetByIdAsync(order.Id) ?? order;
+        }
+        catch
+        {
+            _detailOrder = order;
+        }
+    }
+
+    private async Task PickLineAsync(PickingOrderLineDto line)
+    {
+        if (line.InputQty < 1 || _detailOrder is null) return;
+        _saving = true;
+        try
+        {
+            await PickingOrderService.PickItemAsync(_detailOrder.Id,
+                new PickItemRequest { LineId = line.Id, PickedQty = line.InputQty, LocationId = line.LocationId });
+            Snackbar.Add($"Pobrano {line.InputQty} szt.", Severity.Success);
+            _detailOrder = await PickingOrderService.GetByIdAsync(_detailOrder.Id);
+        }
+        catch
+        {
+            Snackbar.Add("Błąd pobierania pozycji.", Severity.Error);
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+
+    private async Task CompleteOrderAsync()
+    {
+        if (_detailOrder is null) return;
+        var dialog = await DialogService.ShowAsync<ConfirmDialog>("Zakończ kompletację",
+            new DialogParameters<ConfirmDialog>
+            {
+                { x => x.Message, "Czy na pewno zakończyć to zamówienie kompletacji?" },
+                { x => x.ConfirmText, "Zakończ" }
+            });
+        var confirmed = await dialog.Result;
+        if (confirmed is not { Canceled: false }) return;
+
+        _saving = true;
+        try
+        {
+            await PickingOrderService.CompleteAsync(_detailOrder.Id);
+            Snackbar.Add("Kompletacja zakończona.", Severity.Success);
+            _detailOrder = null;
+            await LoadAsync();
+        }
+        catch
+        {
+            Snackbar.Add("Błąd zakończenia kompletacji.", Severity.Error);
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+
+    private RenderFragment StatusChip(string status) => builder =>
+    {
+        var (color, label) = status switch
+        {
+            "Pending" => (Color.Default, "Oczekuje"),
+            "InProgress" => (Color.Warning, "W toku"),
+            "Completed" => (Color.Success, "Zakończone"),
+            "Cancelled" => (Color.Error, "Anulowane"),
+            _ => (Color.Default, status)
+        };
+        builder.OpenComponent<MudChip<string>>(0);
+        builder.AddAttribute(1, "T", typeof(string));
+        builder.AddAttribute(2, "Size", Size.Small);
+        builder.AddAttribute(3, "Color", color);
+        builder.AddAttribute(4, "ChildContent", (RenderFragment)(b => b.AddContent(0, label)));
+        builder.CloseComponent();
+    };
+}
