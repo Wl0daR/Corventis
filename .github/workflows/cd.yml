@@ -44,7 +44,7 @@ jobs:
       # ── API ──────────────────────────────────────────────────────────────
       - name: Docker metadata — API
         id: meta-api
-        uses: docker/metadata-action@v5
+        uses: docker/metadata-action@v6
         with:
           images: ${{ env.IMAGE_API }}
           tags: |
@@ -66,7 +66,7 @@ jobs:
       # ── Blazor ───────────────────────────────────────────────────────────
       - name: Docker metadata — Blazor
         id: meta-blazor
-        uses: docker/metadata-action@v5
+        uses: docker/metadata-action@v6
         with:
           images: ${{ env.IMAGE_BLAZOR }}
           tags: |
